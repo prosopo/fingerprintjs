@@ -1,7 +1,7 @@
 import { withMockProperties } from '../../tests/utils'
 
-import getUserAgentData from './user_agent_data'
-import { describe, expect, it } from 'vitest'
+import getUserAgentData, { prefetchUserAgentData } from './user_agent_data'
+import { describe, expect, it, vi } from 'vitest'
 
 describe('Sources', () => {
   describe('userAgentData', () => {
@@ -200,5 +200,42 @@ describe('Sources', () => {
         await expect(getUserAgentData()).rejects.toBe(unexpectedError)
       })
     })
+    it('reuses a prefetched high-entropy request instead of asking again', async () => {
+      const getHighEntropyValues = vi.fn(async () => ({
+        platformVersion: '15.0.0',
+        architecture: 'arm',
+        bitness: '64',
+        model: 'Pixel 9',
+      }))
+      const mockUAData = {
+        brands: [{ brand: 'Google Chrome', version: '158' }],
+        mobile: true,
+        platform: 'Android',
+        getHighEntropyValues,
+      }
+      await withMockProperties(navigator, { userAgentData: { get: () => mockUAData } }, async () => {
+        prefetchUserAgentData()
+        prefetchUserAgentData()
+        const result = await getUserAgentData()
+        expect(getHighEntropyValues).toHaveBeenCalledTimes(1)
+        expect(result?.platformVersion).toBe('15.0.0')
+        expect(result?.model).toBe('Pixel 9')
+      })
+    })
+
+    it('reports a prefetched request blocked by a Permissions Policy', async () => {
+      const mockUAData = {
+        brands: [{ brand: 'Google Chrome', version: '158' }],
+        mobile: false,
+        platform: 'Windows',
+        getHighEntropyValues: () => Promise.reject(new DOMException('blocked', 'NotAllowedError')),
+      }
+      await withMockProperties(navigator, { userAgentData: { get: () => mockUAData } }, async () => {
+        prefetchUserAgentData()
+        const result = await getUserAgentData()
+        expect(result?.highEntropyStatus).toBe('not_allowed')
+      })
+    })
+
   })
 })
