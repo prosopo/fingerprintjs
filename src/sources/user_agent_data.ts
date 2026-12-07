@@ -50,6 +50,25 @@ export type StableUserAgentData = {
  *
  * @see https://developer.mozilla.org/en-US/docs/Web/API/User-Agent_Client_Hints_API
  */
+const HIGH_ENTROPY_HINTS = ['architecture', 'bitness', 'model', 'platformVersion']
+
+let highEntropyRequest: { from: NavigatorUAData; values: Promise<HighEntropyValues> } | undefined
+
+/**
+ * Starts the asynchronous high-entropy request early, so it runs while the agent waits for an idle moment
+ * instead of after it. The values don't change while the page is open, so the source reuses this request.
+ * A rejection is handled where the request is awaited.
+ */
+export function prefetchUserAgentData(): void {
+  const uaData = (navigator as unknown as { userAgentData?: NavigatorUAData }).userAgentData
+  if (!uaData?.getHighEntropyValues || highEntropyRequest?.from === uaData) {
+    return
+  }
+  const values = uaData.getHighEntropyValues(HIGH_ENTROPY_HINTS)
+  values.catch(() => undefined)
+  highEntropyRequest = { from: uaData, values }
+}
+
 export default async function getUserAgentData(): Promise<StableUserAgentData | undefined> {
   const uaData = (navigator as unknown as { userAgentData?: NavigatorUAData }).userAgentData
 
@@ -69,7 +88,8 @@ export default async function getUserAgentData(): Promise<StableUserAgentData | 
 
   if (uaData.getHighEntropyValues) {
     try {
-      const highEntropy = await uaData.getHighEntropyValues(['architecture', 'bitness', 'model', 'platformVersion'])
+      const prefetched = highEntropyRequest?.from === uaData ? highEntropyRequest.values : undefined
+      const highEntropy = await (prefetched ?? uaData.getHighEntropyValues(HIGH_ENTROPY_HINTS))
       result.architecture = highEntropy.architecture
       result.bitness = highEntropy.bitness
       result.model = highEntropy.model
