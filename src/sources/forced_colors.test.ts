@@ -1,4 +1,5 @@
 import { withMockMatchMedia } from '../../tests/utils'
+
 import areColorsForced from './forced_colors'
 import { describe, expect, it } from 'vitest'
 
