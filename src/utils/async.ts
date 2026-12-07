@@ -4,10 +4,23 @@ export function wait<T = void>(durationMs: number, resolveWith?: T): Promise<T> 
   return new Promise((resolve) => setTimeout(resolve, durationMs, resolveWith))
 }
 
+interface YieldingScheduler {
+  yield(): Promise<void>
+}
+
 /**
  * Allows asynchronous actions and microtasks to happen.
  */
 function releaseEventLoop(): Promise<void> {
+  // `scheduler.yield()` lets input and rendering run, then resumes ahead of the page's other queued
+  // tasks. A MessageChannel message goes to the back of the queue instead, so on a busy page each
+  // break waits behind the page's own work: with a 10x-slowed CPU that took a whole collection from
+  // 1.2 s to 2.6 s, while freezing the page no less.
+  const scheduler = (globalThis as { scheduler?: Partial<YieldingScheduler> }).scheduler
+  if (typeof scheduler?.yield === 'function') {
+    return (scheduler as YieldingScheduler).yield()
+  }
+
   // Don't use setTimeout because Chrome throttles it in some cases causing very long agent execution:
   // https://stackoverflow.com/a/6032591/1118709
   // https://github.com/chromium/chromium/commit/0295dd09496330f3a9103ef7e543fa9b6050409b
