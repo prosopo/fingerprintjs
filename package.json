@@ -2,7 +2,6 @@
   "name": "@prosopo/fingerprintjs",
   "description": "Browser fingerprinting library with the highest accuracy and stability",
   "version": "5.3.0",
-  "private": true,
   "engines": {
     "node": "^24"
   },
@@ -22,7 +21,11 @@
   "license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+ssh://git@github.com/prosopo/captcha.git"
+		"url": "git+https://github.com/prosopo/captcha.git",
+		"directory": "packages/fingerprintjs"
+	},
+	"publishConfig": {
+		"registry": "https://registry.npmjs.org"
 	},
 	"bugs": {
 		"url": "https://github.com/prosopo/captcha/issues"
